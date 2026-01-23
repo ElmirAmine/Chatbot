@@ -3,7 +3,6 @@ const express = require("express");
 const nodemailer = require("nodemailer");
 
 const app = express();
-const PORT = 3000;
 
 /* ================== MIDDLEWARE ================== */
 app.use(express.json());
@@ -14,7 +13,7 @@ const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS, // mot de passe APPLICATION
+    pass: process.env.EMAIL_PASS, // mot de passe application Gmail
   },
 });
 
@@ -38,67 +37,64 @@ function getReply(message) {
   if (m.includes("rendez") || m.includes("rdv")) {
     return {
       reply:
-        "Pour prendre un rendez-vous, il est nécessaire de contacter un conseiller.",
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+        "📅 Pour prendre un rendez-vous, cliquez sur **« Prendre un rendez-vous »**.\n" +
+        "👤 Pour toute question, cliquez sur **« Parler à un conseiller »**.",
+      buttons: [
+        "📅 Prendre un rendez-vous",
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
   /* 2️⃣ Parrainage */
-  if (
-    m.includes("parrainage") ||
-    m.includes("2 véhicules") ||
-    m.includes("deux véhicules")
-  ) {
+  if (m.includes("parrainage") || m.includes("2 véhicules")) {
     return {
       reply:
-        "Oui ✅\n\nAvec **2 véhicules**, vous gagnez **50 € supplémentaires**.",
+        "✅ Avec **2 véhicules**, vous bénéficiez de **50 € supplémentaires**.",
       buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
     };
   }
 
-  /* 3️⃣ Donner ma franchise / calcul chèque */
+  /* 3️⃣ Calcul franchise */
   const matchAmount = raw.match(/(\d+)/);
   if (matchAmount && m.includes("franchise")) {
     const franchise = parseInt(matchAmount[1], 10);
 
-    // ➕ Plus de 200 €
     if (franchise > 200) {
       return {
         reply:
-          "👉 Pour une franchise supérieure à **200 €**, un conseiller doit étudier votre dossier.",
+          "👉 Pour une franchise supérieure à **200 €**, veuillez contacter un conseiller.",
         buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
       };
     }
 
     let cheque = 0;
-
-    if (franchise <= 50) {
-      cheque = 150;
-    } else if (franchise === 100) {
-      cheque = 100;
-    } else if (franchise === 150) {
-      cheque = 50;
-    } else if (franchise === 200) {
-      cheque = 0;
-    } else {
-      cheque = Math.max(0, 200 - franchise);
-    }
+    if (franchise <= 50) cheque = 150;
+    else if (franchise === 100) cheque = 100;
+    else if (franchise === 150) cheque = 50;
+    else if (franchise === 200) cheque = 0;
+    else cheque = Math.max(0, 200 - franchise);
 
     return {
       reply:
-        `Pour une franchise de **${franchise} €**,` +
-        `\n👉 le montant de votre chèque est de **${cheque} €**.\n\n` +
-        `💡 Astuce : avec **2 véhicules**, vous gagnez **50 € en plus**.`,
+        `💶 Franchise : **${franchise} €**\n` +
+        `👉 Chèque estimé : **${cheque} €**\n\n` +
+        `🎁 Bonus : +50 € avec 2 véhicules`,
       buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
     };
   }
 
-  /* 4️⃣ Question 150 € */
+  /* 4️⃣ Chèque 150 € */
   if (m.includes("150") || m.includes("chèque") || m.includes("cheque")) {
     return {
       reply:
-        "Oui ✅ le chèque peut aller jusqu’à **150 €**, selon votre franchise.",
-      buttons: ["💶 Donner ma franchise", "👤 Parler à un conseiller", "🏠 Retour aux questions"],
+        "Oui ✅ le chèque peut aller jusqu’à **150 €** selon votre franchise.",
+      buttons: [
+        "💶 Donner ma franchise",
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
@@ -106,7 +102,7 @@ function getReply(message) {
   if (m.includes("franchise")) {
     return {
       reply:
-        "La franchise peut être prise en charge si vous avez l’option **bris de glace**.",
+        "La franchise peut être prise en charge avec l’option **bris de glace**.",
       buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
     };
   }
@@ -115,7 +111,7 @@ function getReply(message) {
   if (m.includes("temps") || m.includes("durée")) {
     return {
       reply:
-        "Le remplacement du pare-brise dure généralement entre **1 et 2 heures**.",
+        "⏱️ L’intervention dure en moyenne **1 à 2 heures**.",
       buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
     };
   }
@@ -124,7 +120,7 @@ function getReply(message) {
   if (m.includes("document") || m.includes("papier")) {
     return {
       reply:
-        "Documents nécessaires : carte grise, assurance, contrôle technique.",
+        "📄 Documents requis : **carte grise, assurance et contrôle technique favorable**.",
       buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
     };
   }
@@ -133,7 +129,7 @@ function getReply(message) {
   if (m.includes("conseiller") || m.includes("humain")) {
     return {
       reply:
-        "Pour être mis en relation avec un conseiller, cliquez sur **✉️ Email**.",
+        "👤 Cliquez sur **✉️ Email** pour être contacté par un conseiller.",
       buttons: ["✉️ Email", "🏠 Retour aux questions"],
     };
   }
@@ -141,12 +137,11 @@ function getReply(message) {
   /* 9️⃣ Retour */
   if (m.includes("retour")) {
     return {
-      reply: "Voici les questions fréquentes :",
+      reply: "Voici les questions fréquentes 👇",
       buttons: QUICK_QUESTIONS,
     };
   }
 
-  /* 🔁 Fallback */
   return {
     reply: "Choisissez une question ci-dessous 👇",
     buttons: QUICK_QUESTIONS,
@@ -159,17 +154,12 @@ app.get("/api/quick-questions", (req, res) => {
 });
 
 app.post("/api/chat", (req, res) => {
-  const { message } = req.body || {};
-  res.json(getReply(message));
+  res.json(getReply(req.body?.message));
 });
 
-/* ================== CONTACT EMAIL ================== */
 app.post("/api/contact-email", async (req, res) => {
   const { nom, tel } = req.body || {};
-
-  if (!nom || !tel) {
-    return res.status(400).json({ ok: false });
-  }
+  if (!nom || !tel) return res.status(400).json({ ok: false });
 
   try {
     await transporter.sendMail({
@@ -179,15 +169,12 @@ app.post("/api/contact-email", async (req, res) => {
       text: `Nom : ${nom}\nTéléphone : ${tel}`,
     });
 
-    console.log("📩 Nouveau contact :", nom, tel);
     res.json({ ok: true });
   } catch (err) {
-    console.error("❌ Erreur email :", err);
+    console.error(err);
     res.status(500).json({ ok: false });
   }
 });
 
-/* ================== START ================== */
-app.listen(PORT, () => {
-  console.log(`✅ Serveur lancé : http://localhost:${PORT}`);
-});
+/* ================== EXPORT VERCEL ================== */
+module.exports = app;

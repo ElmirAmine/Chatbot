@@ -219,7 +219,103 @@ function openFranchiseModal() {
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 }
+/* ================== RDV MODAL ================== */
+function openRdvModal() {
+  if (document.getElementById("rdv-overlay")) return;
 
+  const overlay = document.createElement("div");
+  overlay.id = "rdv-overlay";
+  overlay.style.position = "fixed";
+  overlay.style.inset = 0;
+  overlay.style.background = "rgba(0,0,0,0.45)";
+  overlay.style.display = "flex";
+  overlay.style.alignItems = "center";
+  overlay.style.justifyContent = "center";
+  overlay.style.zIndex = 9999;
+
+  const box = document.createElement("div");
+  box.style.background = "#fff";
+  box.style.borderRadius = "18px";
+  box.style.padding = "22px";
+  box.style.width = "min(400px, 94vw)";
+  box.style.boxShadow = "0 15px 35px rgba(0,0,0,.25)";
+  box.style.textAlign = "center";
+
+  box.innerHTML = `
+    <img src="images/avatar.jpeg"
+      style="width:90px;height:90px;border-radius:50%;
+      border:4px solid #111;margin-bottom:12px" />
+
+    <div style="font-size:20px;font-weight:800;margin-bottom:6px">
+      📅 Prendre un rendez-vous
+    </div>
+
+    <div style="font-size:13px;color:#666;margin-bottom:14px">
+      Merci de remplir les informations ci-dessous
+    </div>
+
+    <input id="rdv_nom" placeholder="Votre nom"
+      style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
+
+    <input id="rdv_tel" placeholder="Votre téléphone"
+      style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
+
+    <input id="rdv_modele" placeholder="Modèle du véhicule"
+      style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
+
+    <select id="rdv_motif"
+      style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:14px">
+      <option value="">Motif d’intervention</option>
+      <option>Pare-brise</option>
+      <option>Vitre latérale</option>
+      <option>Lunette arrière</option>
+      <option>Lentille de phare</option>
+    </select>
+
+    <button id="rdv_send"
+      style="padding:12px 20px;border-radius:999px;border:0;
+      background:#111;color:#fff;font-weight:700;cursor:pointer">
+      Envoyer la demande
+    </button>
+
+    <div id="rdv_err"
+      style="color:#b00020;margin-top:10px;display:none"></div>
+  `;
+
+  box.querySelector("#rdv_send").onclick = async () => {
+    const nom = rdv_nom.value.trim();
+    const tel = rdv_tel.value.trim();
+    const modele = rdv_modele.value.trim();
+    const motif = rdv_motif.value;
+    const err = rdv_err;
+
+    if (!nom || !tel || !modele || !motif) {
+      err.textContent = "Veuillez remplir tous les champs.";
+      err.style.display = "block";
+      return;
+    }
+
+    await fetch("/api/rdv", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nom, tel, modele, motif }),
+    });
+
+    overlay.remove();
+    addMessage(
+      "Europare Brise +",
+      `📅 Merci ${nom}, votre demande de rendez-vous a bien été envoyée.`,
+      "bot"
+    );
+  };
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+}
 /* ================== BUTTONS ================== */
 function setButtons(list) {
   buttonsEl.innerHTML = "";
@@ -230,8 +326,13 @@ function setButtons(list) {
 
     if (label === "💶 Donner ma franchise") {
       b.onclick = openFranchiseModal;
+
+    } else if (label === "📅 Prendre un rendez-vous") {
+      b.onclick = openRdvModal;
+
     } else if (label === "✉️ Email") {
       b.onclick = openContactModal;
+
     } else {
       b.onclick = () => sendMessage(label);
     }
@@ -239,7 +340,6 @@ function setButtons(list) {
     buttonsEl.appendChild(b);
   });
 }
-
 /* ================== CHAT ================== */
 async function sendMessage(text = null) {
   const msg = (text ?? inputEl.value).trim();
