@@ -1,12 +1,30 @@
 require("dotenv").config();
 const express = require("express");
 const nodemailer = require("nodemailer");
+const path = require("path");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
+module.exports = app;
+
+const PORT = process.env.PORT || 3000;
 
 /* ================== MIDDLEWARE ================== */
 app.use(express.json());
 app.use(express.static("public"));
+
+// Limiter toutes les requêtes API pour éviter le spam
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // max 20 requêtes par IP
+  message: { ok: false, error: "Trop de requêtes, réessayez plus tard." },
+});
+app.use("/api/", apiLimiter);
+
+/* ================== PAGE PRINCIPALE ================== */
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
 
 /* ================== EMAIL ================== */
 const transporter = nodemailer.createTransport({
@@ -159,7 +177,11 @@ app.post("/api/chat", (req, res) => {
 
 app.post("/api/contact-email", async (req, res) => {
   const { nom, tel } = req.body || {};
-  if (!nom || !tel) return res.status(400).json({ ok: false });
+  if (!nom || !tel) return res.status(400).json({ ok: false, error: "Nom et téléphone requis" });
+
+  // Vérifier format du téléphone
+  const telRegex = /^[0-9+\s-]{6,20}$/;
+  if (!telRegex.test(tel)) return res.status(400).json({ ok: false, error: "Téléphone invalide" });
 
   try {
     await transporter.sendMail({
@@ -172,7 +194,34 @@ app.post("/api/contact-email", async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ ok: false });
+    res.status(500).json({ ok: false, error: "Impossible d'envoyer l'email." });
+  }
+});
+
+app.post("/api/rdv", async (req, res) => {
+  const { nom, tel, modele, motif } = req.body || {};
+  if (!nom || !tel || !modele || !motif) {
+    return res.status(400).json({ ok: false, error: "Tous les champs sont requis." });
+  }
+
+  // Validation téléphone
+  const telRegex = /^[0-9+\s-]{6,20}$/;
+  if (!telRegex.test(tel)) {
+    return res.status(400).json({ ok: false, error: "Téléphone invalide." });
+  }
+
+  try {
+    await transporter.sendMail({
+      from: `"Europare Brise +" <${process.env.EMAIL_USER}>`,
+      to: process.env.EMAIL_USER,
+      subject: "📅 Nouveau RDV",
+      text: `Nom: ${nom}\nTéléphone: ${tel}\nModèle: ${modele}\nMotif: ${motif}`,
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ ok: false, error: "Impossible d'envoyer l'email." });
   }
 });
 
