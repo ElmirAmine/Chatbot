@@ -1,41 +1,80 @@
 require("dotenv").config();
+
 const express = require("express");
 const nodemailer = require("nodemailer");
 const path = require("path");
 const rateLimit = require("express-rate-limit");
 
 const app = express();
-module.exports = app;
+
+app.set("trust proxy", 1);
 
 const PORT = process.env.PORT || 3000;
 
 /* ================== MIDDLEWARE ================== */
-app.use(express.json());
+
+app.use(express.json({ limit: "10kb" }));
 app.use(express.static("public"));
 
-// Limiter toutes les requêtes API pour éviter le spam
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // max 20 requêtes par IP
-  message: { ok: false, error: "Trop de requêtes, réessayez plus tard." },
+/* ================== RATE LIMIT ================== */
+
+// Chat : plus souple car un utilisateur peut poser plusieurs questions
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    ok: false,
+    error: "Trop de requêtes, réessayez plus tard.",
+  },
 });
-app.use("/api/", apiLimiter);
+
+// Email : beaucoup plus strict car chaque requête peut déclencher un email
+const emailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    ok: false,
+    error: "Trop de demandes, réessayez plus tard.",
+  },
+});
+
+// RDV : même protection que l'email
+const rdvLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    ok: false,
+    error: "Trop de demandes, réessayez plus tard.",
+  },
+});
 
 /* ================== PAGE PRINCIPALE ================== */
+
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
 /* ================== EMAIL ================== */
+
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
     user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS, // mot de passe application Gmail
+    pass: process.env.EMAIL_PASS,
   },
 });
 
+console.log("EMAIL_USER présent :", !!process.env.EMAIL_USER);
+console.log("EMAIL_PASS présent :", !!process.env.EMAIL_PASS);
+
 /* ================== QUESTIONS ================== */
+
 const QUICK_QUESTIONS = [
   "La franchise est-elle prise en charge ?",
   "Combien de temps dure l’intervention ?",
@@ -47,6 +86,7 @@ const QUICK_QUESTIONS = [
 ];
 
 /* ================== CHAT LOGIC ================== */
+
 function getReply(message) {
   const raw = message || "";
   const m = raw.toLowerCase().trim();
@@ -70,12 +110,16 @@ function getReply(message) {
     return {
       reply:
         "✅ Avec **2 véhicules**, vous bénéficiez de **50 € supplémentaires**.",
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+      buttons: [
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
   /* 3️⃣ Calcul franchise */
   const matchAmount = raw.match(/(\d+)/);
+
   if (matchAmount && m.includes("franchise")) {
     const franchise = parseInt(matchAmount[1], 10);
 
@@ -83,11 +127,15 @@ function getReply(message) {
       return {
         reply:
           "👉 Pour une franchise supérieure à **200 €**, veuillez contacter un conseiller.",
-        buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+        buttons: [
+          "👤 Parler à un conseiller",
+          "🏠 Retour aux questions",
+        ],
       };
     }
 
     let cheque = 0;
+
     if (franchise <= 50) cheque = 150;
     else if (franchise === 100) cheque = 100;
     else if (franchise === 150) cheque = 50;
@@ -99,12 +147,19 @@ function getReply(message) {
         `💶 Franchise : **${franchise} €**\n` +
         `👉 Chèque estimé : **${cheque} €**\n\n` +
         `🎁 Bonus : +50 € avec 2 véhicules`,
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+      buttons: [
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
   /* 4️⃣ Chèque 150 € */
-  if (m.includes("150") || m.includes("chèque") || m.includes("cheque")) {
+  if (
+    m.includes("150") ||
+    m.includes("chèque") ||
+    m.includes("cheque")
+  ) {
     return {
       reply:
         "Oui ✅ le chèque peut aller jusqu’à **150 €** selon votre franchise.",
@@ -121,7 +176,10 @@ function getReply(message) {
     return {
       reply:
         "La franchise peut être prise en charge avec l’option **bris de glace**.",
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+      buttons: [
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
@@ -130,7 +188,10 @@ function getReply(message) {
     return {
       reply:
         "⏱️ L’intervention dure en moyenne **1 à 2 heures**.",
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+      buttons: [
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
@@ -139,7 +200,10 @@ function getReply(message) {
     return {
       reply:
         "📄 Documents requis : **carte grise, assurance et contrôle technique favorable**.",
-      buttons: ["👤 Parler à un conseiller", "🏠 Retour aux questions"],
+      buttons: [
+        "👤 Parler à un conseiller",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
@@ -148,7 +212,10 @@ function getReply(message) {
     return {
       reply:
         "👤 Cliquez sur **✉️ Email** pour être contacté par un conseiller.",
-      buttons: ["✉️ Email", "🏠 Retour aux questions"],
+      buttons: [
+        "✉️ Email",
+        "🏠 Retour aux questions",
+      ],
     };
   }
 
@@ -167,47 +234,201 @@ function getReply(message) {
 }
 
 /* ================== ROUTES ================== */
+
+/* ---------- QUESTIONS RAPIDES ---------- */
+
 app.get("/api/quick-questions", (req, res) => {
-  res.json({ questions: QUICK_QUESTIONS });
+  res.json({
+    questions: QUICK_QUESTIONS,
+  });
 });
 
-app.post("/api/chat", (req, res) => {
-  res.json(getReply(req.body?.message));
+/* ---------- CHAT ---------- */
+
+app.post("/api/chat", chatLimiter, (req, res) => {
+  const message = req.body?.message;
+
+  if (typeof message !== "string") {
+    return res.status(400).json({
+      ok: false,
+      error: "Message invalide.",
+    });
+  }
+
+  const cleanMessage = message.trim();
+
+  if (!cleanMessage) {
+    return res.status(400).json({
+      ok: false,
+      error: "Message vide.",
+    });
+  }
+
+  if (cleanMessage.length > 500) {
+    return res.status(400).json({
+      ok: false,
+      error: "Message trop long.",
+    });
+  }
+
+  return res.json(getReply(cleanMessage));
 });
 
-app.post("/api/contact-email", async (req, res) => {
+/* ---------- CONTACT EMAIL ---------- */
+
+app.post("/api/contact-email", emailLimiter, async (req, res) => {
   const { nom, tel } = req.body || {};
-  if (!nom || !tel) return res.status(400).json({ ok: false, error: "Nom et téléphone requis" });
 
-  // Vérifier format du téléphone
-  const telRegex = /^[0-9+\s-]{6,20}$/;
-  if (!telRegex.test(tel)) return res.status(400).json({ ok: false, error: "Téléphone invalide" });
+  // Vérification des types
+  if (typeof nom !== "string" || typeof tel !== "string") {
+    return res.status(400).json({
+      ok: false,
+      error: "Données invalides.",
+    });
+  }
+
+  const cleanNom = nom.trim();
+  const cleanTel = tel.trim();
+
+  // Champs obligatoires
+  if (!cleanNom || !cleanTel) {
+    return res.status(400).json({
+      ok: false,
+      error: "Nom et téléphone requis.",
+    });
+  }
+
+  // Limites de longueur
+  if (cleanNom.length > 100) {
+    return res.status(400).json({
+      ok: false,
+      error: "Nom trop long.",
+    });
+  }
+
+  if (cleanTel.length > 20) {
+    return res.status(400).json({
+      ok: false,
+      error: "Téléphone trop long.",
+    });
+  }
+
+  // Validation téléphone
+  const telRegex = /^[0-9+\s().-]{6,20}$/;
+
+  if (!telRegex.test(cleanTel)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Téléphone invalide.",
+    });
+  }
 
   try {
     await transporter.sendMail({
       from: `"Europare Brise +" <${process.env.EMAIL_USER}>`,
       to: process.env.EMAIL_USER,
       subject: "📩 Nouveau contact",
-      text: `Nom : ${nom}\nTéléphone : ${tel}`,
+      text:
+        `Nom : ${cleanNom}\n` +
+        `Téléphone : ${cleanTel}`,
     });
 
-    res.json({ ok: true });
+    return res.json({
+      ok: true,
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Impossible d'envoyer l'email." });
+    console.error("Erreur envoi email :", err);
+
+    return res.status(500).json({
+      ok: false,
+      error: "Impossible d'envoyer l'email.",
+    });
   }
 });
 
-app.post("/api/rdv", async (req, res) => {
+/* ---------- RDV ---------- */
+
+app.post("/api/rdv", rdvLimiter, async (req, res) => {
   const { nom, tel, modele, motif } = req.body || {};
-  if (!nom || !tel || !modele || !motif) {
-    return res.status(400).json({ ok: false, error: "Tous les champs sont requis." });
+
+  // Vérification des types
+  if (
+    typeof nom !== "string" ||
+    typeof tel !== "string" ||
+    typeof modele !== "string" ||
+    typeof motif !== "string"
+  ) {
+    return res.status(400).json({
+      ok: false,
+      error: "Données invalides.",
+    });
+  }
+
+  const cleanNom = nom.trim();
+  const cleanTel = tel.trim();
+  const cleanModele = modele.trim();
+  const cleanMotif = motif.trim();
+
+  // Champs obligatoires
+  if (!cleanNom || !cleanTel || !cleanModele || !cleanMotif) {
+    return res.status(400).json({
+      ok: false,
+      error: "Tous les champs sont requis.",
+    });
+  }
+
+  // Limites de longueur
+  if (cleanNom.length > 100) {
+    return res.status(400).json({
+      ok: false,
+      error: "Nom trop long.",
+    });
+  }
+
+  if (cleanTel.length > 20) {
+    return res.status(400).json({
+      ok: false,
+      error: "Téléphone trop long.",
+    });
+  }
+
+  if (cleanModele.length > 100) {
+    return res.status(400).json({
+      ok: false,
+      error: "Modèle trop long.",
+    });
+  }
+
+  if (cleanMotif.length > 50) {
+    return res.status(400).json({
+      ok: false,
+      error: "Motif invalide.",
+    });
   }
 
   // Validation téléphone
-  const telRegex = /^[0-9+\s-]{6,20}$/;
-  if (!telRegex.test(tel)) {
-    return res.status(400).json({ ok: false, error: "Téléphone invalide." });
+  const telRegex = /^[0-9+\s().-]{6,20}$/;
+
+  if (!telRegex.test(cleanTel)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Téléphone invalide.",
+    });
+  }
+
+  // Motifs autorisés
+  const motifsAutorises = [
+    "Pare-brise",
+    "Vitre latérale",
+    "Lunette arrière",
+    "Lentille de phare",
+  ];
+
+  if (!motifsAutorises.includes(cleanMotif)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Motif invalide.",
+    });
   }
 
   try {
@@ -215,15 +436,26 @@ app.post("/api/rdv", async (req, res) => {
       from: `"Europare Brise +" <${process.env.EMAIL_USER}>`,
       to: process.env.EMAIL_USER,
       subject: "📅 Nouveau RDV",
-      text: `Nom: ${nom}\nTéléphone: ${tel}\nModèle: ${modele}\nMotif: ${motif}`,
+      text:
+        `Nom : ${cleanNom}\n` +
+        `Téléphone : ${cleanTel}\n` +
+        `Modèle : ${cleanModele}\n` +
+        `Motif : ${cleanMotif}`,
     });
 
-    res.json({ ok: true });
+    return res.json({
+      ok: true,
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ ok: false, error: "Impossible d'envoyer l'email." });
+    console.error("Erreur envoi RDV :", err);
+
+    return res.status(500).json({
+      ok: false,
+      error: "Impossible d'envoyer l'email.",
+    });
   }
 });
 
 /* ================== EXPORT VERCEL ================== */
+
 module.exports = app;

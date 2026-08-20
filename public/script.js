@@ -254,22 +254,33 @@ function openRdvModal() {
       Merci de remplir les informations ci-dessous
     </div>
 
-    <input id="rdv_nom" placeholder="Votre nom"
+    <input id="rdv_nom"
+      type="text"
+      maxlength="100"
+      placeholder="Votre nom"
       style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
 
-    <input id="rdv_tel" placeholder="Votre téléphone"
+    <input id="rdv_tel"
+      type="tel"
+      maxlength="20"
+      placeholder="Votre téléphone"
       style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
 
-    <input id="rdv_modele" placeholder="Modèle du véhicule"
+    <input id="rdv_modele"
+      type="text"
+      maxlength="100"
+      placeholder="Modèle du véhicule"
       style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px" />
 
     <select id="rdv_motif"
       style="width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:14px">
+
       <option value="">Motif d’intervention</option>
-      <option>Pare-brise</option>
-      <option>Vitre latérale</option>
-      <option>Lunette arrière</option>
-      <option>Lentille de phare</option>
+      <option value="Pare-brise">Pare-brise</option>
+      <option value="Vitre latérale">Vitre latérale</option>
+      <option value="Lunette arrière">Lunette arrière</option>
+      <option value="Lentille de phare">Lentille de phare</option>
+
     </select>
 
     <button id="rdv_send"
@@ -282,12 +293,16 @@ function openRdvModal() {
       style="color:#b00020;margin-top:10px;display:none"></div>
   `;
 
-  box.querySelector("#rdv_send").onclick = async () => {
-    const nom = rdv_nom.value.trim();
-    const tel = rdv_tel.value.trim();
-    const modele = rdv_modele.value.trim();
-    const motif = rdv_motif.value;
-    const err = rdv_err;
+  const sendBtn = box.querySelector("#rdv_send");
+  const err = box.querySelector("#rdv_err");
+
+  sendBtn.onclick = async () => {
+    err.style.display = "none";
+
+    const nom = box.querySelector("#rdv_nom").value.trim();
+    const tel = box.querySelector("#rdv_tel").value.trim();
+    const modele = box.querySelector("#rdv_modele").value.trim();
+    const motif = box.querySelector("#rdv_motif").value;
 
     if (!nom || !tel || !modele || !motif) {
       err.textContent = "Veuillez remplir tous les champs.";
@@ -295,50 +310,67 @@ function openRdvModal() {
       return;
     }
 
-    await fetch("/api/rdv", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nom, tel, modele, motif }),
-    });
+    // Empêche plusieurs clics pendant l'envoi
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Envoi...";
 
-    overlay.remove();
-    addMessage(
-      "Europare Brise +",
-      `📅 Merci ${nom}, votre demande de rendez-vous a bien été envoyée.`,
-      "bot"
-    );
+    try {
+      const res = await fetch("/api/rdv", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          nom,
+          tel,
+          modele,
+          motif,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.ok) {
+        err.textContent =
+          data.error || "Impossible d'envoyer votre demande.";
+
+        err.style.display = "block";
+
+        sendBtn.disabled = false;
+        sendBtn.textContent = "Envoyer la demande";
+
+        return;
+      }
+
+      overlay.remove();
+
+      addMessage(
+        "Europare Brise +",
+        `📅 Merci ${nom}, votre demande de rendez-vous a bien été envoyée.`,
+        "bot"
+      );
+
+    } catch (error) {
+      console.error(error);
+
+      err.textContent =
+        "Erreur réseau. Veuillez réessayer.";
+
+      err.style.display = "block";
+
+      sendBtn.disabled = false;
+      sendBtn.textContent = "Envoyer la demande";
+    }
   };
 
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) {
+      overlay.remove();
+    }
   });
 
   overlay.appendChild(box);
   document.body.appendChild(overlay);
-}
-/* ================== BUTTONS ================== */
-function setButtons(list) {
-  buttonsEl.innerHTML = "";
-
-  (list || []).forEach((label) => {
-    const b = document.createElement("button");
-    b.textContent = label;
-
-    if (label === "💶 Donner ma franchise") {
-      b.onclick = openFranchiseModal;
-
-    } else if (label === "📅 Prendre un rendez-vous") {
-      b.onclick = openRdvModal;
-
-    } else if (label === "✉️ Email") {
-      b.onclick = openContactModal;
-
-    } else {
-      b.onclick = () => sendMessage(label);
-    }
-
-    buttonsEl.appendChild(b);
-  });
 }
 /* ================== CHAT ================== */
 async function sendMessage(text = null) {
