@@ -459,3 +459,9 @@ app.post("/api/rdv", rdvLimiter, async (req, res) => {
 /* ================== EXPORT VERCEL ================== */
 
 module.exports = app;
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Serveur local démarré sur http://localhost:${PORT}`);
+  });
+}

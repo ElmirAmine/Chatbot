@@ -1,10 +1,13 @@
 /* ================== CONFIG ================== */
+
 const messagesEl = document.getElementById("messages");
 const buttonsEl = document.getElementById("buttons");
 const inputEl = document.getElementById("input");
 const sendBtn = document.getElementById("sendBtn");
 
+
 /* ================== UTILS ================== */
+
 function escapeHtml(str) {
   return String(str)
     .replaceAll("&", "&amp;")
@@ -18,18 +21,24 @@ function addMessage(who, text, type = "bot") {
 
   const bubble = document.createElement("div");
   bubble.className = "bubble";
-  bubble.innerHTML = `<span class="who">${escapeHtml(who)} :</span> ${escapeHtml(text)}`;
+
+  bubble.innerHTML =
+    `<span class="who">${escapeHtml(who)} :</span> ${escapeHtml(text)}`;
 
   wrap.appendChild(bubble);
   messagesEl.appendChild(wrap);
+
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
+
 /* ================== CONTACT MODAL (EMAIL) ================== */
+
 function openContactModal() {
   if (document.getElementById("contact-overlay")) return;
 
   const overlay = document.createElement("div");
+
   overlay.id = "contact-overlay";
   overlay.style.position = "fixed";
   overlay.style.inset = 0;
@@ -40,6 +49,7 @@ function openContactModal() {
   overlay.style.zIndex = 9999;
 
   const box = document.createElement("div");
+
   box.style.background = "#fff";
   box.style.borderRadius = "16px";
   box.style.padding = "22px";
@@ -61,15 +71,18 @@ function openContactModal() {
 
     <input id="contact_nom"
            type="text"
+           maxlength="100"
            placeholder="Votre nom"
            style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;margin-bottom:10px" />
 
     <input id="contact_tel"
            type="tel"
+           maxlength="20"
            placeholder="Votre téléphone"
            style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;margin-bottom:14px" />
 
     <div style="display:flex;gap:10px;justify-content:center">
+
       <button id="contact_cancel"
               style="padding:10px 16px;border-radius:999px;border:1px solid #ddd;background:#fff;cursor:pointer">
         Annuler
@@ -79,6 +92,7 @@ function openContactModal() {
               style="padding:10px 16px;border-radius:999px;border:0;background:#111;color:#fff;cursor:pointer">
         Envoyer
       </button>
+
     </div>
 
     <div id="contact_err"
@@ -93,13 +107,17 @@ function openContactModal() {
   };
 
   function close() {
-    document.body.removeChild(overlay);
+    if (overlay.parentNode) {
+      overlay.parentNode.removeChild(overlay);
+    }
   }
 
   box.querySelector("#contact_cancel").onclick = close;
 
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) close();
+    if (e.target === overlay) {
+      close();
+    }
   });
 
   box.querySelector("#contact_send").onclick = async () => {
@@ -108,29 +126,45 @@ function openContactModal() {
     const nom = box.querySelector("#contact_nom").value.trim();
     const tel = box.querySelector("#contact_tel").value.trim();
 
-    if (!nom) return showErr("Veuillez renseigner votre nom.");
-    if (!tel) return showErr("Veuillez renseigner votre téléphone.");
+    if (!nom) {
+      return showErr("Veuillez renseigner votre nom.");
+    }
+
+    if (!tel) {
+      return showErr("Veuillez renseigner votre téléphone.");
+    }
 
     try {
       const res = await fetch("/api/contact-email", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nom, tel }),
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          nom,
+          tel
+        })
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.ok) {
-        return showErr("Impossible d’envoyer votre demande.");
+        return showErr(
+          data.error || "Impossible d’envoyer votre demande."
+        );
       }
 
       close();
+
       addMessage(
         "Europare Brise +",
         `✅ Merci ${nom} ! Un conseiller vous contactera au ${tel}.`,
         "bot"
       );
-    } catch {
+
+    } catch (error) {
+      console.error("Erreur contact :", error);
+
       showErr("Erreur réseau. Veuillez réessayer.");
     }
   };
@@ -139,11 +173,14 @@ function openContactModal() {
   document.body.appendChild(overlay);
 }
 
+
 /* ================== FRANCHISE MODAL ================== */
+
 function openFranchiseModal() {
   if (document.getElementById("franchise-overlay")) return;
 
   const overlay = document.createElement("div");
+
   overlay.id = "franchise-overlay";
   overlay.style.position = "fixed";
   overlay.style.inset = 0;
@@ -154,6 +191,7 @@ function openFranchiseModal() {
   overlay.style.zIndex = 9999;
 
   const box = document.createElement("div");
+
   box.style.background = "#fff";
   box.style.borderRadius = "16px";
   box.style.padding = "20px";
@@ -167,6 +205,7 @@ function openFranchiseModal() {
 
     <input id="franchise_input"
       type="number"
+      min="0"
       placeholder="Montant en €"
       style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;margin-bottom:12px;font-size:16px" />
 
@@ -179,51 +218,72 @@ function openFranchiseModal() {
       style="margin-top:14px;font-size:16px;font-weight:700;color:green"></div>
   `;
 
+  function close() {
+    if (overlay.parentNode) {
+      overlay.parentNode.removeChild(overlay);
+    }
+  }
+
   box.querySelector("#franchise_send").onclick = () => {
-    const value = parseInt(box.querySelector("#franchise_input").value, 10);
+    const value = parseInt(
+      box.querySelector("#franchise_input").value,
+      10
+    );
+
     const resultEl = box.querySelector("#franchise_result");
 
     if (isNaN(value) || value < 0) {
+      resultEl.style.color = "#b00020";
       resultEl.textContent = "❌ Montant invalide";
       return;
     }
 
-    let cheque = null;
-
     if (value > 200) {
       close();
+
       addMessage(
         "Europare Brise +",
         "👉 Pour une franchise supérieure à 200 €, veuillez contacter un conseiller.",
         "bot"
       );
+
       return;
     }
 
-    if (value <= 50) cheque = 150;
-    else if (value === 100) cheque = 50;
-    else if (value === 200) cheque = 0;
-    else cheque = 200 - value;
+    let cheque;
 
+    if (value <= 50) {
+      cheque = 150;
+    } else if (value === 100) {
+      cheque = 50;
+    } else if (value === 200) {
+      cheque = 0;
+    } else {
+      cheque = 200 - value;
+    }
+
+    resultEl.style.color = "green";
     resultEl.textContent = `✅ Chèque estimé : ${cheque} €`;
   };
 
-  function close() {
-    document.body.removeChild(overlay);
-  }
-
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) close();
+    if (e.target === overlay) {
+      close();
+    }
   });
 
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 }
+
+
 /* ================== RDV MODAL ================== */
+
 function openRdvModal() {
   if (document.getElementById("rdv-overlay")) return;
 
   const overlay = document.createElement("div");
+
   overlay.id = "rdv-overlay";
   overlay.style.position = "fixed";
   overlay.style.inset = 0;
@@ -234,6 +294,7 @@ function openRdvModal() {
   overlay.style.zIndex = 9999;
 
   const box = document.createElement("div");
+
   box.style.background = "#fff";
   box.style.borderRadius = "18px";
   box.style.padding = "22px";
@@ -293,10 +354,10 @@ function openRdvModal() {
       style="color:#b00020;margin-top:10px;display:none"></div>
   `;
 
-  const sendBtn = box.querySelector("#rdv_send");
+  const rdvSendBtn = box.querySelector("#rdv_send");
   const err = box.querySelector("#rdv_err");
 
-  sendBtn.onclick = async () => {
+  rdvSendBtn.onclick = async () => {
     err.style.display = "none";
 
     const nom = box.querySelector("#rdv_nom").value.trim();
@@ -310,22 +371,21 @@ function openRdvModal() {
       return;
     }
 
-    // Empêche plusieurs clics pendant l'envoi
-    sendBtn.disabled = true;
-    sendBtn.textContent = "Envoi...";
+    rdvSendBtn.disabled = true;
+    rdvSendBtn.textContent = "Envoi...";
 
     try {
       const res = await fetch("/api/rdv", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": "application/json"
         },
         body: JSON.stringify({
           nom,
           tel,
           modele,
-          motif,
-        }),
+          motif
+        })
       });
 
       const data = await res.json().catch(() => ({}));
@@ -336,8 +396,8 @@ function openRdvModal() {
 
         err.style.display = "block";
 
-        sendBtn.disabled = false;
-        sendBtn.textContent = "Envoyer la demande";
+        rdvSendBtn.disabled = false;
+        rdvSendBtn.textContent = "Envoyer la demande";
 
         return;
       }
@@ -351,15 +411,15 @@ function openRdvModal() {
       );
 
     } catch (error) {
-      console.error(error);
+      console.error("Erreur RDV :", error);
 
       err.textContent =
         "Erreur réseau. Veuillez réessayer.";
 
       err.style.display = "block";
 
-      sendBtn.disabled = false;
-      sendBtn.textContent = "Envoyer la demande";
+      rdvSendBtn.disabled = false;
+      rdvSendBtn.textContent = "Envoyer la demande";
     }
   };
 
@@ -372,19 +432,107 @@ function openRdvModal() {
   overlay.appendChild(box);
   document.body.appendChild(overlay);
 }
+
+
+/* ================== BOUTONS RAPIDES ================== */
+
+function setButtons(list) {
+
+  // Supprime les anciens boutons
+  buttonsEl.innerHTML = "";
+
+  if (!Array.isArray(list) || list.length === 0) {
+    return;
+  }
+
+  list.forEach((text) => {
+
+    const btn = document.createElement("button");
+
+    btn.type = "button";
+    btn.textContent = text;
+
+    btn.addEventListener("click", () => {
+
+      /* ---------- RENDEZ-VOUS ---------- */
+
+      if (
+        text.includes("Prendre un rendez-vous") ||
+        text.includes("rendez-vous")
+      ) {
+        openRdvModal();
+        return;
+      }
+
+
+      /* ---------- CONSEILLER ---------- */
+
+      if (text.includes("Parler à un conseiller")) {
+        openContactModal();
+        return;
+      }
+
+
+      /* ---------- FRANCHISE ---------- */
+
+      if (text.includes("Donner ma franchise")) {
+        openFranchiseModal();
+        return;
+      }
+
+
+      /* ---------- EMAIL ---------- */
+
+      if (text.includes("Email")) {
+        openContactModal();
+        return;
+      }
+
+
+      /* ---------- RETOUR ---------- */
+
+      if (text.includes("Retour aux questions")) {
+        sendMessage("Retour aux questions");
+        return;
+      }
+
+
+      /* ---------- QUESTION NORMALE ---------- */
+
+      sendMessage(text);
+    });
+
+    buttonsEl.appendChild(btn);
+  });
+}
+
+
 /* ================== CHAT ================== */
+
 async function sendMessage(text = null) {
+
   const msg = (text ?? inputEl.value).trim();
+
   if (!msg) return;
 
-  addMessage("Vous", msg, "user");
+  addMessage(
+    "Vous",
+    msg,
+    "user"
+  );
+
   inputEl.value = "";
 
   try {
+
     const res = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: msg }),
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: msg
+      })
     });
 
     const data = await res.json().catch(() => ({}));
@@ -396,7 +544,11 @@ async function sendMessage(text = null) {
     );
 
     setButtons(data.buttons || []);
-  } catch {
+
+  } catch (error) {
+
+    console.error("Erreur chat :", error);
+
     addMessage(
       "Europare Brise +",
       "Erreur de connexion au serveur.",
@@ -405,30 +557,62 @@ async function sendMessage(text = null) {
   }
 }
 
+
 /* ================== INIT ================== */
+
 async function init() {
+
   try {
+
     const res = await fetch("/api/quick-questions");
+
+    if (!res.ok) {
+      throw new Error(
+        `Erreur API quick-questions : ${res.status}`
+      );
+    }
+
     const data = await res.json();
 
     addMessage(
       "Europare Brise +",
-      "Bonjour 👋 Je suis l’assistant Europare Brise +. Comment puis-je vous aider ?"
+      "Bonjour 👋 Je suis l’assistant Europare Brise +. Comment puis-je vous aider ?",
+      "bot"
     );
 
     setButtons(data.questions || []);
-  } catch {
+
+  } catch (error) {
+
+    console.error(
+      "Erreur chargement questions rapides :",
+      error
+    );
+
     addMessage(
       "Europare Brise +",
-      "Bonjour 👋 (Questions rapides indisponibles)"
+      "Bonjour 👋 (Questions rapides indisponibles)",
+      "bot"
     );
   }
 }
 
+
 /* ================== EVENTS ================== */
-sendBtn.addEventListener("click", () => sendMessage());
-inputEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") sendMessage();
+
+sendBtn.addEventListener("click", () => {
+  sendMessage();
 });
+
+inputEl.addEventListener("keydown", (e) => {
+
+  if (e.key === "Enter") {
+    sendMessage();
+  }
+
+});
+
+
+/* ================== START ================== */
 
 init();
